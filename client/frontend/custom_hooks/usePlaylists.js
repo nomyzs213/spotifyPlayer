@@ -1,55 +1,51 @@
 import {useState, useEffect} from "react";
 
-export const usePlaylists = () => {
+export const usePlaylists = (setPlaylists) => {
     const [isLoading, setLoading] = useState(true);
-    const [playlists, setPlaylists] = useState(null);
 
     useEffect(() => {
-        void (async () => {
+         const load = async () => {
             const response = await fetch("/api/getPlaylists", {
-                method: 'GET',
+                method: 'POST',
                 headers: {
                     "Content-Type": "application/json"
                 }
             })
 
             const data = await response.json();
-            setPlaylists(data);
+            const playlists = data.playlists.sort((a ,b) => b.songCount - a.songCount);
+            setPlaylists(playlists);
             setLoading(false);
-        })();
+        };
+         void load();
     }, []);
 
-    return [isLoading, playlists];
+    return isLoading;
 }
 
-export const useLikedSongs = () => {
-    const [isLoading, setLoading] = useState(true);
-    const [hasLikedSongs, setLiked] = useState(null);
+export const useLikedSongs = (setHasLikedSongs) => {
+    const [isLoading, setLoading] = useState(true)
 
     useEffect(() => {
         const load = async () => {
-            const response = await fetch("/api/getLikedSongs",{
+            const response = await fetch("/api/hasLikedSongs",{
                 method: 'POST',
                 headers: {
                     "Content-Type": "application/json"
                 }
             });
-            console.log("fetch responded \n" , response);
             if(!response.ok) {
-                const data = await response.json();
-                console.log(data);
-
                 return;
             }
             const data = await response.json();
-            console.log("response ok:\n" , data)
-            setLiked(data);
+
+            setHasLikedSongs(data.hasLikedSongs);
             setLoading(false);
         }
 
-        void load;
+        void load();
     }, []);
 
-    return [isLoading, hasLikedSongs];
+    return isLoading;
 
 }

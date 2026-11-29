@@ -3,19 +3,17 @@ import playlistManager from "../controllers/loadSpotifyData/playlistManager.js";
 const loadPlaylists = express.Router();
 
 
-loadPlaylists.get('/api/getPlaylists' , async (req, res, next) => {
-    console.log(req.session);
-    let playlists;
+loadPlaylists.post('/api/getPlaylists' , async (req, res, next) => {
+
+    if(req.session.playlists) return res.status(200).json({playlists: req.session.playlists});
+
     try{
-        playlists = await playlistManager.getUserPlaylists(req, res);
+        const playlists = await playlistManager.getUserPlaylists(req, res);
+        return res.status(200).json({playlists: playlists});
     }
     catch (err){
         return res.status(err.status? err.status : 400).json({redirectError: true, error: {status: err.status , message: err.message}});
     }
-
-    res.status(200).json({
-        playlists: playlists
-    });
 
 })
 
@@ -37,5 +35,6 @@ loadPlaylists.post('/api/hasLikedSongs' , async (req, res) => {
     catch (err){
         return res.status(err.status).json({redirectError: true, error: {status: err.status , message: err.message}});
     }
-})
+});
+
 export default loadPlaylists;

@@ -14,7 +14,7 @@ class Controls{
             method: "PUT",
             headers: {
                 "Authorization" : spotifyFetchSchema.basicHeader(accessToken),
-                "Content-Type": spotifyFetchSchema.jsonHeader()
+                "Content-Type": "application/json"
             },
             body: JSON.stringify({
                 position_ms: ms
@@ -121,7 +121,7 @@ class Controls{
             method: "PUT",
             headers:{
                 "Authorization" : spotifyFetchSchema.basicHeader(accessToken),
-                "Content-Type": spotifyFetchSchema.jsonHeader()
+                "Content-Type": "application/json"
             }
         });
 
@@ -144,7 +144,7 @@ class Controls{
             method: "PUT",
             headers: {
                 "Authorization" : spotifyFetchSchema.basicHeader(accessToken),
-                "Content-Type": spotifyFetchSchema.jsonHeader()
+                "Content-Type": "application/json"
             },
             body: JSON.stringify({
                 volume_percent: volume

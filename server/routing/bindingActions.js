@@ -34,7 +34,6 @@ binding.get('/api/binding' , async (req , res , next) => {
     if(alreadyRegistered === 'true'){
         try{
             await bindExistingAccount(req, res);
-            return res.status(200).json({newUser: false})
         }
         catch(err){
             return res.status(err.status).json({redirectError: true, error: {status: err.status , message: err.message}});
@@ -43,7 +42,6 @@ binding.get('/api/binding' , async (req , res , next) => {
     else{
         try{
             await bindNewAccount(req , res);
-            return res.status(200).json({newUser: true})
         }
         catch(err){
             return res.status(err.status).json({redirectError: true, error: {status: err.status , message: err.message}});

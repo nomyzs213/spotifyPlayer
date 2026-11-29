@@ -3,10 +3,9 @@ import "./dashboard.css";
 import "../../styles/scrollbar.css";
 
 import {TopMenu} from "../general_components/top_menu/topMenu.jsx";
-import testData from "./testData.js";
 import {useRedirectLoggedOutUser} from "../../custom_hooks/sessionData.js";
 import {useMediaQuery} from "@uidotdev/usehooks";
-import {useEffect, useState} from "react";
+import {useState} from "react";
 import {useDashboard} from "../../custom_hooks/useDashboard.js";
 
 
@@ -14,7 +13,7 @@ export const Dashboard = () => {
     const [isLoading] = useRedirectLoggedOutUser();
     const  [tracks, setTracks] = useState(null);
     const [artists, setArtists] = useState(null);
-    const [isLoadingItems] = useDashboard(setTracks, setArtists);
+    const isLoadingItems = useDashboard(setTracks, setArtists);
 
     const isPhone = useMediaQuery("only screen and (max-width: 768px)");
     const [moreSongsOpened , setMoreSongsOpened] = useState(null);
@@ -22,16 +21,18 @@ export const Dashboard = () => {
 
     return (
         <>
+
             {!moreArtistsOpened && !moreSongsOpened && <TopMenu/>}
+
             {(isLoading || isLoadingItems || !artists || !tracks) && <h1> LOADING...</h1>}
-            {(!isLoading || !isLoadingItems)  && !isPhone && <main>
+            {(!isLoading && !isLoadingItems)  && !isPhone && <main>
                 <ListeningPeriod periodName={"LAST MONTH"} artists={artists.shortTerm} songs={tracks.shortTerm}/>
                 <ListeningPeriod periodName={"LAST 6 MONTHS"} artists={artists.mediumTerm} songs={tracks.mediumTerm}/>
                 <ListeningPeriod periodName={"LAST YEAR "} artists={artists.longTerm} songs={tracks.longTerm}/>
             </main>
             }
 
-            {(!isLoading || !isLoadingItems) && isPhone &&
+            {(!isLoading || !isLoadingItems) && isPhone && artists && tracks &&
                 <main>
 
                     <MobileTopItems
@@ -217,8 +218,12 @@ const Artist = ({artist, text, periodReplaced, setFunction}) => {
 }
 
 const Song = ({song,text, periodReplaced, setFunction}) => {
-    const artists = song.artists.join(",");
-
+    const objArr = song.artists;
+    const artistsNames = [];
+    for(const i in objArr){
+        artistsNames.push(objArr[i].name);
+    }
+    const artists = artistsNames.join(",");
     return (
         <>
             <div className={"song-box"}>

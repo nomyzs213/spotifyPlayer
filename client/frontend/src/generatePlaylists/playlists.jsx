@@ -2,7 +2,7 @@ import {TopMenu} from "../general_components/top_menu/topMenu.jsx";
 import "../../styles/general.css";
 import "./playlists.css";
 import "../../styles/scrollbar.css";
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {useLikedSongs, usePlaylists} from "../../custom_hooks/usePlaylists.js";
 import {useRedirectLoggedOutUser} from "../../custom_hooks/sessionData.js";
 import likedSongsImg from "./liked_songs.svg";
@@ -12,11 +12,16 @@ import "../../styles/more-button.css";
 export const Playlists = () => {
     const [isLoading] = useRedirectLoggedOutUser();
     const [selected, setSelected] = useState([]);
+    const [hasLikedSongs, setHasLikedSongs] = useState(null);
+    const  [playlists, setPlaylists] = useState(null);
+    const [itemsCount , setItemsCount] = useState(0);
+    const [generatedPlaylistName, setGeneratedPlaylistName] = useState(null);
 
     const [playlistNames, setNames] = useState([]);
     const [error, setError] = useState(null);
-    const [isLoadingLikedSongs, hasLikedSongs] = useLikedSongs();
-    const [isLoadingPlaylists, playlists] = usePlaylists();
+
+    const isLoadingLikedSongs = useLikedSongs(setHasLikedSongs);
+    const isLoadingPlaylists = usePlaylists(setPlaylists);
 
     const moods = ["energetic" , "chill" , "sad" , "happy"];
     const isPhone = useMediaQuery("only screen and (max-width: 768px)")
@@ -40,7 +45,7 @@ export const Playlists = () => {
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({selected: selected, likedSongs: includesLikedSongs()})
+            body: JSON.stringify({selected: selected, likedSongs: includesLikedSongs(), name: generatedPlaylistName})
         });
 
         if(response.status !== 204){
@@ -56,11 +61,16 @@ export const Playlists = () => {
         });
 
         setNames(prevState => {
-            if(prevState.includes(p.title)) return [...prevState.filter(title => title !== p.title)];
-            else if(prevState.length < 5) return [...prevState, p.title];
+            if(prevState.includes(p.name)) return [...prevState.filter(title => title !== p.name)];
+            else if(prevState.length < 5) return [...prevState, p.name];
             else return [...prevState];
         });
 
+        setItemsCount(prevState => {
+            if(selected.includes(p.id)) return prevState - p.songCount;
+            else if(prevState.length < 5) return prevState + p.songCount;
+            else return prevState;
+        });
     }
 
 
@@ -68,7 +78,7 @@ export const Playlists = () => {
         <>
             {!showAllPlaylists && <TopMenu/>}
             {isLoading || isLoadingLikedSongs && isLoadingPlaylists  && <h1>LOADING...</h1>}
-            {!isLoading && !isLoadingLikedSongs && !isLoadingPlaylists &&  <main>
+            {!isLoading && !isLoadingLikedSongs && !isLoadingPlaylists && playlists &&  <main>
 
                 { (!isPhone || (isPhone && showAllPlaylists) )&&
                     <PlaylistContainer
@@ -79,7 +89,6 @@ export const Playlists = () => {
                         likedSongs={likedSongsObj}
                         isPhone={isPhone}
                         setShowAllPlaylists={setShowAllPlaylists}
-                        setLikedSongsSelected={setLikedSongsSelected}
                     />
                 }
 
@@ -94,7 +103,7 @@ export const Playlists = () => {
                 />
                 }
 
-                <GeneratePlaylistForm moods={moods} playlistNames={playlistNames}/>
+                <GeneratePlaylistForm moods={moods} playlistNames={playlistNames} setName={setGeneratedPlaylistName} itemsCount={}/>
 
             </main>}
         </>
@@ -105,7 +114,7 @@ export const Playlists = () => {
 const PlaylistContainer = ({hasLikedSongs, setFunction, playlists, selected, likedSongs, isPhone , setShowAllPlaylists}) => {
     return (
         <section className={"playlist-container"}>
-            <button className={"close-popup"} onClick={() => setShowAllPlaylists(false)}>X</button>
+            {isPhone && <button className={"close-popup"} onClick={() => setShowAllPlaylists(false)}>X</button>}
             <h2>Select playlist</h2>
             <div className={isPhone ? "mobile-playlist-box" : "playlist-box"}>
                 {hasLikedSongs && <Playlist item={likedSongs} key={likedSongs.id} id={likedSongs.id} selected={selected} onClick={()=> setFunction(likedSongs) } isLikedSongs={true}/>}
@@ -127,7 +136,7 @@ const MobileCompressedPlaylists = ({hasLikedSongs, setFunction, playlists, selec
         <section>
             <h2>Select playlist</h2>
             <div className={"mobile-compressed"}>
-                {hasLikedSongs && <Playlist item={likedSongs} key={likedSongs.id} id={likedSongs.id} selected={selected} onClick={()=> setFunction(likedSongs)} isLikedSongs={true}/>}
+                {hasLikedSongs && <Playlist item={likedSongs} key={likedSongs.id} id={likedSongs.id} selected={selected} onClick={()=> setFunction(likedSongs)} isLikedSongs={true}/> }
                 {playlists.slice(0, 2).map(p =>
                     <Playlist
                         key={p.id}
@@ -147,28 +156,31 @@ const Playlist = ({item, id, selected, onClick, isLikedSongs})=> {
     return (
         <section className={"playlist"} onClick={onClick}>
             <div className={`img-box ${selected.includes(id) ? 'selected-playlist' : ""}`} id={`${id}`}>
-                <img src={item.src} alt={"playlist img"} loading={"lazy"}/>
+                <img src={item.url} alt={"playlist img"} loading={"lazy"}/>
             </div>
             <div className={"playlist-info"}>
+                <h2>{item.name}</h2>
                 <p hidden={isLikedSongs}>{item.songCount} items</p>
-                <h3>{item.title}</h3>
             </div>
         </section>
     );
 }
 
-const GeneratePlaylistForm = ({moods, playlistNames}) => {
+const GeneratePlaylistForm = ({moods, playlistNames, setName, itemsCount}) => {
+    const ref = useRef(null);
+
     return (
         <div>
             <section className={`creation-menu`}>
-                <label>UNIQUE playlist name<input type={"text"} placeholder={"playlist name..."} autoComplete={"off"} name={"playlist-name"}/></label>
+                <label>UNIQUE playlist name<input ref={ref} onInput={() => setName(ref.current.value.trimEnd().trimStart())} type={"text"} placeholder={"playlist name..."} autoComplete={"off"} name={"playlist-name"}/></label>
                 <label>select mood <select name={"select-mood"}>
                     {moods.map(m => <option key={m}>{m}</option>)}
                 </select></label>
+                {itemsCount > 0 && <p>estimated wait time: {itemsCount} s</p>}
                 <button className={"action-btn"}>GENERATE PLAYLIST</button>
             </section>
 
-            <div className={"select-box"}>SELECTED PLAYLISTS: {playlistNames.length> 0 ? playlistNames.map(n => <p>{n}</p>) : "NONE"} </div>
+            <div className={"select-box"}>SELECTED PLAYLISTS: {playlistNames.length> 0 ? playlistNames.map((n , i) => <p key={i}> {n}</p>) : "NONE"} </div>
         </div>
     );
 

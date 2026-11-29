@@ -21,5 +21,5 @@ export const useDashboard = (setTracks, setArtists) =>{
         }
         void load()
     }, []);
-    return [isLoading];
+    return isLoading;
 }

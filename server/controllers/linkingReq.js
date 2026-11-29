@@ -7,7 +7,14 @@ export async function sendLinkingReq(req , res, alreadyRegistered = false) {
         'playlist-read-private',
         'playlist-modify-public',
         'playlist-modify-private',
-        'user-read-email'
+        'user-read-email',
+        'user-modify-playback-state',
+        'user-read-playback-state',
+        'user-read-recently-played',
+        'user-read-playback-state',
+        'user-read-currently-playing',
+        'user-library-read'
+
     ].join(' ');
 
     const state = crypto.randomUUID();

@@ -1,4 +1,4 @@
-import {GoogleGenAI} from "@google/genai";
+import {GoogleGenAI , Type} from "@google/genai";
 import {throwError} from "./errorManager.js";
 
 
@@ -11,23 +11,51 @@ class GeminiAI{
         })
     }
 
-    async evaluateTrackTags(artistName, songName){
+    async evaluateTracksTags(songs, allowedTags){
+        allowedTags = Object.values(allowedTags.flat());
+
         const prompt = `
-           wygeneruj mi na podstwie this.MOOD_MAPPING = {
+Jesteś klasyfikatorem muzycznym. Dla każdej piosenki z poniższej listy określ jej klimat i wybierz do 4 najbardziej pasujących tagów.
 
-        energetic: ['workout', 'banger', 'party', 'energetic', 'rock', 'fast'],
-        
-        chill: ['chill', 'relax', 'lo-fi', 'ambient', 'calm', 'sleep'],
-        
-        sad: ['sad', 'melancholy', 'heartbreak', 'depressing', 'cry'],
-        
-        happy: ['happy', 'fun', 'upbeat', 'summer', 'feel good']
+Zasady:
+1. Wybieraj WYŁĄCZNIE tagi z tej listy: ${JSON.stringify(allowedTags)}.
+2. Jeśli NIE ZNASZ danej piosenki i nie masz pewności co do jej brzmienia ani klimatu, NIE ZGADUJ — zwróć dla niej pustą tablicę tagów: [].
+3. Jeśli znasz piosenkę, wybierz od 2 do 4 pasujących tagów bez duplikatów.
+4. Zwróć wyłącznie poprawną tablicę JSON obiektów w formacie: [{"id": "id_piosenki", "tags": [...]}].
 
-    }; tagi opisujacę dana piosenkę, wybierz 4 
-    tagi które dokładnie mi opiszą dana piosenkę. Jako odpowiedź chce uzyskać tylko sformatowaną w json tablicę tych tagów . Nazwa artysty: ${artistName} , tytuł utworu: ${songName}`;
+Lista piosenek:
+${JSON.stringify(songs.map(s => ({
+            id: s.id,
+            title: s.name,
+            artists: Array.isArray(s.artists) ? s.artists.map(a => a.name) : s.artists
+        })))}
+`;
+
+
         const response = await this.gemini.models.generateContent({
             model: "gemini-2.5-flash",
-            contents: ""
+            contents: prompt,
+            config: {
+                responseMimeType: "application/json",
+                thinkingConfig: { thinkingBudget: 0 },
+                responseSchema: {
+                    type: Type.ARRAY,
+                    items: {
+                        type: Type.OBJECT,
+                        properties: {
+                            id: { type: Type.STRING },
+                            tags: {
+                                type: Type.ARRAY,
+                                items: {
+                                    type: Type.STRING,
+                                    enum: allowedTags
+                                }
+                            }
+                        },
+                        required: ["id", "tags"]
+                    }
+                }
+            }
         }).catch(err => throwError("problem with gemini ai", 500));
 
         return JSON.parse(response.text);

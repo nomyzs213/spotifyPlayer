@@ -20,6 +20,7 @@ import {setTimeout} from "timers/promises";
 
         #matchesMood(req, tagsList){
             if(!req.body.mood) throwError("no mood found", 401);
+
             let searchedMood;
             switch (req.body.mood){
                 case 'energetic':
@@ -64,7 +65,7 @@ import {setTimeout} from "timers/promises";
                     method: "GET",
                     headers: {
                         "Authorization": spotifyFetchSchema.basicHeader(accessToken),
-                        "Content-Type": spotifyFetchSchema.jsonHeader()
+                        "Content-Type": "application/json"
                     }
                 }
             );
@@ -81,14 +82,15 @@ import {setTimeout} from "timers/promises";
 
             playlists.forEach(el => {
                 compressedPlaylists.push({
-                    id: el.items.id,
-                    image: el?.images[0],
-                    name: el.items.name,
-                    songCount: el.total
+                    id: el.id,
+                    url: el?.images?.at(0).url,
+                    name: el?.name,
+                    songCount: el.items.total
+
                 })
             });
 
-            sessionActions.createPlaylistsInstance(compressedPlaylists);
+            req.session.playlists = compressedPlaylists;
             return compressedPlaylists;
         }
 
@@ -131,7 +133,7 @@ import {setTimeout} from "timers/promises";
                     method:  "GET",
                     headers: {
                         "Authorization": spotifyFetchSchema.basicHeader(accessToken),
-                        "Content-Type": spotifyFetchSchema.jsonHeader()
+                        "Content-Type": "application/json"
                     }
                 });
                 if(!response.ok) {
@@ -166,7 +168,7 @@ import {setTimeout} from "timers/promises";
             const response = await fetch("https://api.spotify.com/v1/me/tracks"+ max , {
                 method: "GET",
                 headers: {
-                    "Content-Type": spotifyFetchSchema.jsonHeader(),
+                    "Content-Type": "application/json",
                     "Authorization": spotifyFetchSchema.basicHeader(accessToken)
                 }
             });
@@ -187,7 +189,7 @@ import {setTimeout} from "timers/promises";
                     "method": "GET",
                     headers: {
                         'Authorization': spotifyFetchSchema.basicHeader(accessToken),
-                        "Content-Type": spotifyFetchSchema.jsonHeader()
+                        "Content-Type": "application/json"
                     }
                 });
 
@@ -216,7 +218,7 @@ import {setTimeout} from "timers/promises";
                 method: "GET",
                 headers: {
                     "Authorization": spotifyFetchSchema.basicHeader(accessToken),
-                    "Content-Type" : spotifyFetchSchema.jsonHeader()
+                    "Content-Type": "application/json"
                 }
             });
 
@@ -225,78 +227,115 @@ import {setTimeout} from "timers/promises";
                 throwError(data.error.message, data.error.status);
             }
             const data = await response.json();
-            return data.total >0;
+            return data.total > 0;
 
         }
-        // tu bedzie robione na zewnetrznym api oprocz spotify XD
+        // wywalic api i zostawic tylko gemini ?
         // spotify sie wywalilo i do nowych aplikacji juz nie daja statow swoich wiec no idealnie
 
         async #getSongsMoodTags(req, res, allSongs){
             if(!req.session.user) throwError("unauthorized access", 401);
 
             const matchingSongs = [];
+            const songsForGemini = [];
 
-            for(const item of allSongs){
-                const artist = item.track.artists[0].name;
-                const songName =item.track.name;
-                let lastFmUsed = true;
-                let found;
+            const pushSong = (song) => {
+                if(this.#matchesMood(req, song.tagNames)) matchingSongs.push(song.track);
+            }
+
+            async function getTagsFromDb(id){
                 try{
-                     found = await fetched_songs.findOne({
-                        where: {
-                            artist: artist,
-                            name: songName
-                        }
+                    const found = await fetched_songs.findByPk(id)
+                    if(found) return found;
+                    else return false;
+                }
+                catch (err){
+                    throwError("problem with db", 500);
+                }
+            }
+
+            const compressedSongs = [];
+            for(const song of allSongs){
+                compressedSongs.push({
+                    artist: song.track.artists[0].name,
+                    name: song.track.name,
+                    id: song.track.id
+                })
+            }
+
+            let songsSlice = allSongs.slice(0, 50);
+            let offset = 0;
+
+            while(songsSlice.length > 0){
+
+                for(const song in compressedSongs){
+                    const found = getTagsFromDb(song.id);
+                    if(found) {
+                        const matched= this.#matchesMood(req, found.tags);
+                        if(matched) matchingSongs.push(song);
+                    }
+                    else songsForGemini.push(song);
+                }
+
+                const geminiResponse = await gemini.evaluateTracksTags(songsForGemini, this.MOOD_MAPPING);
+                const songsWithTags = geminiResponse.filter(s => s.moods.length > 0 && s.moods.length <= 4);
+                const songsWithoutTags = geminiResponse.filter(s => s.moods.length === 0);
+
+                try{
+                    await fetched_songs.bulkCreate(songsWithTags);
+                }
+                catch (err){
+                    throwError("problem with db", 500);
+                }
+
+                for(const song of songsWithoutTags){
+                    const url  = `https://ws.audioscrobbler.com/2.0/?method=track.gettoptags&artist=${song.artist}&track=${song.name}&api_key=YOUR_API_KEY&format=json`;
+                    const response = await fetch(url , {
+                        method: "GET",
+                        headers: {"Content-Type": "application/json"}
                     });
+
+                    const data = await response.json();
+                    if(data && data.error === 6) continue;
+
+                    if(data?.error && data.error !== 6) {
+                        throwError(`${data.message}: ${data.error}`, 500);
+                        return;
+                    }
+
+                    const tags = [];
+                    if(data.toptags.tag.length === 0) continue;
+
+                    for(const el of data?.toptags?.tag){
+                        song.tags.push(el.name.toLowerCase());
+                    }
+
+                    if(this.#matchesMood(req, tags)) matchingSongs.push(song);
+                    await setTimeout(200);
+                }
+
+                try{
+                    await fetched_songs.bulkCreate(songsWithoutTags);
                 }
                 catch (err){
                     throwError("problem with db" , 500);
                 }
-
-                let tagNames = [];
-                if(found){
-                    tagNames = [...found.tags];
-                }
-                else{
-                    const response = await fetch(`https://ws.audioscrobbler.com/2.0/?method=track.getInfo&api_key=${process.env.LAST_FM_API_KEY}&artist=${encodeURIComponent(artist)}&track=${encodeURIComponent(songName)}&autocorrect=${1}&format=json`);
-                    if(!response.ok) throwError("problem with last.fm" , 500);
-
-                    const data = await response.json();
-                    if(!data.track.toptags) {
-                        lastFmUsed = false;
-                        tagNames = await gemini.evaluateTrackTags(artist , songName);
-                    }
-                    const tagsToCompress = data.track.toptags.tag || [];
-                    const rawTags = [];
-
-                    for(const rawTag of tagsToCompress){
-                        rawTags.push(rawTag.name);
-                    }
-                    // z last fm moze byc pusta tablica wiec dla niszowych piosenek szukamy prze ai
-
-                    if(rawTags.length === 0 ) {
-                        lastFmUsed = false;
-                        tagNames = await gemini.evaluateTrackTags(artist , songName);
-                    }
-                    else{
-                        tagNames = rawTags.map(t => t.toLowerCase());
-                    }
-
-                    try{
-                        await fetched_songs.create({
-                            name: songName,
-                            artist: artist,
-                            tags: tagNames
-                        })
-                    }
-                    catch (err){
-                        throwError("problem with db" , 500);
-                    }
+                offset+=50;
+                songsSlice = allSongs.slice(offset, offset+50);
 
                 }
-                if(this.#matchesMood(req, tagNames)) matchingSongs.push(item.track);
-                if(lastFmUsed) await setTimeout(200)
-                // max 5 req na sek czytajac z ich docsow
+
+            let tagNames = [];
+
+            try{
+                await fetched_songs.create({
+                    name: songName,
+                    artist: artist,
+                    tags: tagNames
+                })
+            }
+            catch (err){
+                throwError("problem with db" , 500);
             }
 
             if(matchingSongs.length > 0) return matchingSongs;
@@ -313,11 +352,11 @@ import {setTimeout} from "timers/promises";
                 method: "POST",
                 headers: {
                     'Authorization': spotifyFetchSchema.basicHeader(accessToken),
-                    'Content-Type': spotifyFetchSchema.jsonHeader()
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
                     name: req.body.name,
-                    public: req.body.public,
+                    public: false,
                     description: ""
                 })
             });
@@ -348,7 +387,7 @@ import {setTimeout} from "timers/promises";
                     method: "POST",
                     headers: {
                         'Authorization': spotifyFetchSchema.basicHeader(accessToken),
-                        'Content-Type' : spotifyFetchSchema.jsonHeader()
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
                         uris: slicedUris,
@@ -368,6 +407,7 @@ import {setTimeout} from "timers/promises";
 
 
         async proceed(req, res){
+
             let allSongs = [];
             const idsArr = req.body.selected;
 
