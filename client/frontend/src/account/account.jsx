@@ -1,12 +1,15 @@
 import {TopMenu} from "../general_components/top_menu/topMenu.jsx";
 import "../../styles/general.css";
 import "./account.css";
+import {useRedirectLoggedOutUser} from "../../custom_hooks/sessionData.js";
 
 export const Account = () => {
+    const [isLoading] =  useRedirectLoggedOutUser();
     return (
         <>
             <TopMenu/>
-            <main>
+
+            { !isLoading && <main>
                 <div className={"change-box"}>
                     <h2>Change password</h2>
                     <label> current password<input type={"password"} className={"basic-input"} name={"password"}/> </label>
@@ -20,7 +23,7 @@ export const Account = () => {
                     <button className={"reset-btn"}>RESET EMAIL</button>
                 </div>
 
-            </main>
+            </main>}
         </>
 );
 }

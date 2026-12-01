@@ -17,7 +17,8 @@ export const LoginPage = () => {
 
 
 
-    const throwOrLogin = async () => {
+    const throwOrLogin = async (e) => {
+        e.preventDefault();
         setMessage(null);
 
         const clearEmail = email.replaceAll(" " , "").toLowerCase();
@@ -99,7 +100,7 @@ export const LoginPage = () => {
                     </label>
 
                     <div className={"send-fetch-container"}>
-                        <button  onClick={() => throwOrLogin()} className={"login-btn"} > log in</button>
+                        <button  onClick={(e) => throwOrLogin(e)} className={"login-btn"} > log in</button>
                         {errorMessage && <p>{errorMessage}</p>}
                     </div>
                     <a href={"/htmls/register.html"} className={"auth-redirect"}>not registered yet?</a>

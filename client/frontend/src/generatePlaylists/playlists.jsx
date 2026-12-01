@@ -39,7 +39,8 @@ export const Playlists = () => {
         return selected.includes(likedSongsObj.id);
     }
 
-    const generate = async () => {
+    const generate = async (e) => {
+        e.preventDefault();
         const response = await fetch(`/api/generatePlaylists`, {
             method: "POST",
             headers: {
@@ -103,7 +104,7 @@ export const Playlists = () => {
                 />
                 }
 
-                <GeneratePlaylistForm moods={moods} playlistNames={playlistNames} setName={setGeneratedPlaylistName} itemsCount={}/>
+                <GeneratePlaylistForm moods={moods} playlistNames={playlistNames} setName={setGeneratedPlaylistName} generate={generate}/>
 
             </main>}
         </>
@@ -166,7 +167,7 @@ const Playlist = ({item, id, selected, onClick, isLikedSongs})=> {
     );
 }
 
-const GeneratePlaylistForm = ({moods, playlistNames, setName, itemsCount}) => {
+const GeneratePlaylistForm = ({moods, playlistNames, setName, itemsCount , generate}) => {
     const ref = useRef(null);
 
     return (
@@ -177,7 +178,7 @@ const GeneratePlaylistForm = ({moods, playlistNames, setName, itemsCount}) => {
                     {moods.map(m => <option key={m}>{m}</option>)}
                 </select></label>
                 {itemsCount > 0 && <p>estimated wait time: {itemsCount} s</p>}
-                <button className={"action-btn"}>GENERATE PLAYLIST</button>
+                <button className={"action-btn"} onClick={(e) => {void generate(e)}}>GENERATE PLAYLIST</button>
             </section>
 
             <div className={"select-box"}>SELECTED PLAYLISTS: {playlistNames.length> 0 ? playlistNames.map((n , i) => <p key={i}> {n}</p>) : "NONE"} </div>

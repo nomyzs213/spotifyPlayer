@@ -14,14 +14,13 @@ import recentlyPlayed from "./playback_icons/recently_played.svg";
 import {useRedirectLoggedOutUser} from "../../custom_hooks/sessionData.js";
 
 export const Playback = () => {
-     // const [isLoading] = useRedirectLoggedOutUser();
+     const [isLoading] = useRedirectLoggedOutUser();
     const testSongLength = 3 * 60 * 1000;
     const isPhone = useMediaQuery("only screen and (max-width: 768px)");
     const [recentlyPlayedOpened, setRecentlyPlayedOpened] = useState(false);
     const [queueOpened, setQueueOpened] = useState(false);
 
 
-    const isLoading = false;
     return (
         <>
             <TopMenu/>
@@ -30,7 +29,7 @@ export const Playback = () => {
             {!isLoading && <main>
 
                 {!isPhone && <SongContainer type={"QUEUE"} items={testQueueItems} isPhone={isPhone}/>}
-                 {/* to napewno działa*/}
+
 
                  <CurrentlyPlaying currentlyPlaying={testCurrentlyPlaying} songLength={testSongLength}/>
 

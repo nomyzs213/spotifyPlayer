@@ -19,7 +19,8 @@ export const Register = () => {
 
 
 
-    const throwOrRegister = async () => {
+    const throwOrRegister = async (e) => {
+        e.preventDefault();
         setMessage(null);
         const cleanEmail = email.replaceAll(" " , "").toLowerCase();
         const cleanPassword = password.replaceAll(" " , "");
@@ -125,7 +126,7 @@ export const Register = () => {
                         />
                     </label>
                     <div className={"send-fetch-container"}>
-                        <button className={"register-btn"} onClick={() => throwOrRegister()}> register </button>
+                        <button className={"register-btn"} onClick={(e) => void throwOrRegister(e)}> register </button>
                         {errorMessage && <p>{errorMessage}</p>}
                     </div>
                     <a href={"/htmls/login.html"} className={"auth-redirect"}>already registered? </a>

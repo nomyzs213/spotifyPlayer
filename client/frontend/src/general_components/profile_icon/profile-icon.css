@@ -3,6 +3,7 @@
 
 .user-icon-container{
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2vw;
@@ -17,11 +18,18 @@
     gap: 1vw;
 }
 
-.logout-btn:hover{
+.logout-btn{
+    background-color: transparent;
+    border: 1px solid transparent;
+    width: fit-content;
+    padding: 3px;
     border-top: 1px solid black;
+    font-size: 19px;
+    cursor: pointer;
+}
+.logout-btn:hover{
     color: red;
 }
-
 .user-icon-img{
     height: 5vh;
     width: 5vh;
@@ -32,3 +40,26 @@
 .logged-out{
     margin-right: 2.7vw;
 }
+
+.user-icon-container section{
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+}
+
+.account-actions{
+    background-color: black;
+    border-radius: 20px;
+    position: fixed;
+    top: 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    height: 10vh;
+    width: 10vh;
+}
+
+
